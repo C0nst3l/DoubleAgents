@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101821">
+  <title>Double Agents | Waiting Room</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="page-shell">
+    <header class="site-header">
+      <a class="wordmark" href="index.html" aria-label="Double Agents home">
+        <span class="wordmark-mark" aria-hidden="true">DA</span>
+        <span>DOUBLE <span class="accent-text">AGENTS</span></span>
+      </a>
+      <span class="header-note">MULTIPLAYER // WAITING ROOM</span>
+    </header>
+
+    <section class="hero">
+      <p class="eyebrow"><span class="status-dot"></span> A PARTY IS BETTER IN SECRET</p>
+      <h1>Trust is a <span class="accent-text">game.</span></h1>
+      <p class="hero-copy">Create a party or join one with a six-digit access code. Gather your team before the mission begins.</p>
+    </section>
+
+    <section class="panel setup-notice" id="setupNotice" hidden aria-live="polite">
+      <span class="notice-icon" aria-hidden="true">!</span>
+      <div>
+        <h2>One-time setup needed</h2>
+        <p>Connect this site to Supabase and enable anonymous sign-in. Follow the steps in <a href="README.md">the setup guide</a>, then reload this page.</p>
+      </div>
+    </section>
+
+    <section class="lobby-actions" aria-label="Lobby Options">
+      <article class="panel action-card">
+        <div class="card-heading">
+          <span class="step-number">01</span>
+          <span class="card-tag">START A PARTY</span>
+        </div>
+        <h2>Create a lobby</h2>
+        <p>You’ll be the Party Leader. Share your code with up to 14 other players.</p>
+        <label class="field-label" for="createName">Your display name</label>
+        <input id="createName" class="text-input" name="name" maxlength="24" autocomplete="nickname" placeholder="Enter a name" required>
+        <button id="createButton" class="button button-primary" type="button">Create lobby <span aria-hidden="true">→</span></button>
+      </article>
+
+      <article class="panel action-card">
+        <div class="card-heading">
+          <span class="step-number">02</span>
+          <span class="card-tag">JOIN A PARTY</span>
+        </div>
+        <h2>Join a lobby</h2>
+        <p>Have a code? Enter it below to join your team in the waiting room.</p>
+        <label class="field-label" for="joinName">Your display name</label>
+        <input id="joinName" class="text-input" name="name" maxlength="24" autocomplete="nickname" placeholder="Enter a name" required>
+        <label class="field-label" for="lobbyCode">Six-digit lobby code</label>
+        <input id="lobbyCode" class="text-input code-input" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="000000" aria-describedby="codeHint">
+        <span id="codeHint" class="field-hint">Numbers only · 6 digits</span>
+        <button id="joinButton" class="button button-secondary" type="button">Join lobby <span aria-hidden="true">→</span></button>
+      </article>
+    </section>
+
+    <p id="pageMessage" class="message" role="status" aria-live="polite"></p>
+
+    <footer class="site-footer">
+      <span>UP TO 15 PLAYERS</span>
+      <span class="footer-divider" aria-hidden="true">/</span>
+      <span>7 REQUIRED TO START</span>
+      <span class="footer-divider" aria-hidden="true">/</span>
+      <span>CHOOSE YOUR ALLIES WISELY</span>
+    </footer>
+  </main>
+  <script type="module" src="waiting.js"></script>
+</body>
+</html>

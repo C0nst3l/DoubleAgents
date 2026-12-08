@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101821">
+  <title>Double Agents | Party Lobby</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="page-shell lobby-shell">
+    <header class="site-header">
+      <a class="wordmark" href="index.html" aria-label="Double Agents home">
+        <span class="wordmark-mark" aria-hidden="true">DA</span>
+        <span>DOUBLE <span class="accent-text">AGENTS</span></span>
+      </a>
+      <span class="header-note">PARTY LOBBY // <span class="live-label"><span class="status-dot"></span> LIVE</span></span>
+    </header>
+
+    <section class="lobby-top">
+      <div>
+        <p class="eyebrow">ASSEMBLE YOUR TEAM</p>
+        <h1>Waiting for <span class="accent-text">agents.</span></h1>
+        <p class="hero-copy">The Party Leader can start once at least seven players are online.</p>
+      </div>
+      <div class="code-card">
+        <span class="card-tag">LOBBY ACCESS CODE</span>
+        <strong id="lobbyCode" class="lobby-code">------</strong>
+        <button id="copyCode" class="text-button" type="button">Copy code</button>
+      </div>
+    </section>
+
+    <section class="panel roster-panel">
+      <div class="roster-heading">
+        <div>
+          <span class="card-tag">YOUR PARTY</span>
+          <h2><span id="playerCount">0</span><span class="muted"> / 15 agents</span></h2>
+        </div>
+        <span id="partyState" class="state-pill"><span class="status-dot"></span> Waiting</span>
+      </div>
+      <div class="capacity-track" aria-hidden="true"><span id="capacityFill"></span></div>
+      <ul id="playerList" class="player-list" aria-live="polite"></ul>
+      <p id="lobbyMessage" class="message" role="status" aria-live="polite"></p>
+      <div class="lobby-controls">
+        <p id="startHint" class="field-hint">At least 7 online players are needed to start.</p>
+        <button id="startButton" class="button button-primary" type="button" disabled>Start mission <span aria-hidden="true">→</span></button>
+      </div>
+    </section>
+    <button id="leaveButton" class="text-button leave-button" type="button">Leave lobby</button>
+
+    <footer class="site-footer">
+      <span>LEADER IS LISTED FIRST</span>
+      <span class="footer-divider" aria-hidden="true">/</span>
+      <span>OFFLINE PLAYERS HOLD THEIR PLACE FOR 2 MINUTES</span>
+    </footer>
+  </main>
+  <script type="module" src="lobby.js"></script>
+</body>
+</html>
