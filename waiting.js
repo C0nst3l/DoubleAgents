@@ -109,7 +109,7 @@ codeInput.addEventListener('input', () => {
 for (const input of [createName, joinName]) {
   input.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') {
-      event.preventEvent();
+      event.preventDefault();
       input === createName ? createLobby() : joinLobby();
     }
   });
