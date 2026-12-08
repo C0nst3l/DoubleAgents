@@ -4,25 +4,43 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101821">
-  <title>Double Agents | Mission Briefing</title>
+  <title>Double Agents | Mission in Progress</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <main class="page-shell">
+  <main class="page-shell game-shell">
     <header class="site-header">
       <a class="wordmark" href="index.html" aria-label="Double Agents home">
         <span class="wordmark-mark" aria-hidden="true">DA</span>
         <span>DOUBLE <span class="accent-text">AGENTS</span></span>
       </a>
-      <span class="header-note">MISSION // INCOMING</span>
+      <span class="header-note">MISSION // <span id="missionCode">------</span></span>
     </header>
-    <section class="panel placeholder-panel">
-      <p class="eyebrow"><span class="status-dot"></span> PARTY LOCKED</p>
-      <h1>Mission <span class="accent-text">briefing.</span></h1>
-      <p class="hero-copy">Your party has started. The game page will be added in a future update.</p>
-      <p class="field-hint">For now, this is a handoff placeholder. Rejoining a started mission is not available.</p>
-      <a class="button button-secondary button-link" href="index.html">Return to waiting room</a>
+
+    <section class="panel game-panel" aria-labelledby="gameTitle">
+      <div class="game-heading">
+        <p id="phaseLabel" class="eyebrow"><span class="status-dot"></span> CONNECTING</p>
+        <p id="roundLabel" class="card-tag"></p>
+      </div>
+      <h1 id="gameTitle" aria-live="polite" aria-atomic="true">Reconnecting<span class="accent-text">…</span></h1>
+      <p id="gameSubtitle" class="hero-copy"></p>
+      <div id="eliminatedBanner" class="game-banner eliminated-banner" role="status" hidden>
+        You have been eliminated. You are now spectating.
+      </div>
+      <div id="gameContent" class="game-content" aria-live="off"></div>
+      <p id="gameMessage" class="message" role="status" aria-live="polite"></p>
+      <div class="game-countdown">
+        <span id="countdownLabel" class="card-tag"></span>
+        <strong id="countdown" class="countdown-value" aria-live="off"></strong>
+      </div>
     </section>
+
+    <footer class="site-footer">
+      <span>THE ALLIANCE ADVANCES TOGETHER</span>
+      <span class="footer-divider" aria-hidden="true">/</span>
+      <a href="index.html">RETURN TO WAITING ROOM</a>
+    </footer>
   </main>
+  <script type="module" src="game.js"></script>
 </body>
 </html>
