@@ -45,9 +45,11 @@ async function createLobby() {
   showMessage('Creating your lobby…');
   try {
     const supabase = await prepareSession();
-    const { data, error } = await supabase.rpc('create_lobby', {
-      p_display_name: name
-    });
+    const isDemo = name === 'ADMINBUGTEST2608';
+    const { data, error } = await supabase.rpc(
+      isDemo ? 'create_demo_lobby' : 'create_lobby',
+      isDemo ? {} : { p_display_name: name }
+    );
     if (error) throw error;
     if (!data || !data.lobby_id || !data.lobby_code) {
       throw new Error('The server returned an invalid lobby response.');

@@ -12,6 +12,8 @@ create table if not exists public.games (
   phase_started_at timestamptz not null default clock_timestamp(),
   phase_deadline timestamptz,
   min_phase_deadline timestamptz,
+  is_demo boolean not null default false,
+  demo_owner_id uuid,
   winner text check (winner in ('civilians', 'double_agents')),
   last_result jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default clock_timestamp(),
@@ -20,15 +22,40 @@ create table if not exists public.games (
 
 create table if not exists public.game_players (
   game_id uuid not null references public.games(id) on delete cascade,
-  user_id uuid not null references auth.users(id) on delete cascade,
+  user_id uuid not null,
   display_name text not null check (char_length(display_name) between 1 and 24),
   role text not null check (role in ('civilian', 'double_agent')),
+  is_bot boolean not null default false,
   is_alive boolean not null default true,
   role_ready boolean not null default false,
   discussion_ready boolean not null default false,
   last_seen_at timestamptz not null default clock_timestamp(),
   primary key (game_id, user_id)
 );
+
+alter table public.games
+  add column if not exists is_demo boolean not null default false;
+alter table public.games
+  add column if not exists demo_owner_id uuid;
+alter table public.game_players
+  add column if not exists is_bot boolean not null default false;
+
+-- Demo soldiers use synthetic player IDs instead of auth.users IDs.
+do $$
+declare
+  v_constraint_name text;
+begin
+  for v_constraint_name in
+    select c.conname
+    from pg_constraint c
+    where c.conrelid = 'public.game_players'::regclass
+      and c.contype = 'f'
+      and c.confrelid = 'auth.users'::regclass
+  loop
+    execute format('alter table public.game_players drop constraint %I', v_constraint_name);
+  end loop;
+end;
+$$;
 
 create table if not exists public.game_votes (
   game_id uuid not null,
@@ -255,6 +282,44 @@ $$;
 
 revoke all on function public.game_winner(uuid) from public, anon, authenticated;
 
+create or replace function public.cast_demo_day_votes(
+  p_game_id uuid,
+  p_round_no integer,
+  p_vote_stage integer,
+  p_candidate_ids uuid[] default null
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into public.game_votes (
+    game_id, round_no, vote_type, vote_stage, voter_id, target_id
+  )
+  select p_game_id, p_round_no, 'day', p_vote_stage, voter.user_id, target.user_id
+  from public.games g
+  join public.game_players voter
+    on voter.game_id = g.id and voter.is_bot and voter.is_alive
+  cross join lateral (
+    select candidate.user_id
+    from public.game_players candidate
+    where candidate.game_id = g.id
+      and candidate.is_alive
+      and candidate.user_id <> voter.user_id
+      and (g.demo_owner_id is null or candidate.user_id <> g.demo_owner_id)
+      and (p_candidate_ids is null or candidate.user_id = any(p_candidate_ids))
+    order by random()
+    limit 1
+  ) target
+  where g.id = p_game_id and g.is_demo
+  on conflict (game_id, round_no, vote_type, vote_stage, voter_id) do nothing;
+end;
+$$;
+
+revoke all on function public.cast_demo_day_votes(uuid, integer, integer, uuid[])
+  from public, anon, authenticated;
+
 create or replace function public.advance_game_locked(p_game_id uuid)
 returns boolean
 language plpgsql
@@ -479,7 +544,8 @@ begin
         updated_at = v_now
       where g.id = p_game_id;
     else
-      update public.game_players p set discussion_ready = false
+      update public.game_players p
+        set discussion_ready = v_game.is_demo and p.is_bot
         where p.game_id = p_game_id and p.is_alive;
       update public.games g set
         phase = 'discussion',
@@ -509,6 +575,7 @@ begin
       min_phase_deadline = null,
       updated_at = v_now
     where g.id = p_game_id;
+    perform public.cast_demo_day_votes(p_game_id, v_game.round_no, 1, null);
     insert into public.game_events (game_id, round_no, phase, event_type)
       values (p_game_id, v_game.round_no, 'vote', 'phase_started');
     return true;
@@ -592,6 +659,7 @@ begin
         min_phase_deadline = null,
         updated_at = v_now
       where g.id = p_game_id;
+      perform public.cast_demo_day_votes(p_game_id, v_game.round_no, 2, v_top_targets);
       insert into public.game_events (game_id, round_no, phase, event_type, payload)
         values (p_game_id, v_game.round_no, 'runoff', 'day_vote_tie', v_result);
       return true;
@@ -707,10 +775,18 @@ declare
   v_game_id uuid;
   v_player_count integer;
   v_agent_count integer;
+  v_is_demo boolean;
   v_now timestamptz := clock_timestamp();
 begin
   if v_user_id is null then raise exception 'Sign in is required.'; end if;
-  select l.leader_id, l.status into v_leader_id, v_status
+  select l.leader_id, l.status,
+    exists (
+      select 1 from public.lobby_players p
+      where p.lobby_id = l.id
+        and p.user_id = l.leader_id
+        and p.display_name = 'ADMINBUGTEST2608'
+    )
+    into v_leader_id, v_status, v_is_demo
     from public.lobbies l where l.id = p_lobby_id for update;
   if not found then raise exception 'This lobby no longer exists.'; end if;
   v_now := clock_timestamp();
@@ -728,7 +804,14 @@ begin
   end if;
 
   perform public.prune_lobby(p_lobby_id);
-  select l.leader_id, l.status into v_leader_id, v_status
+  select l.leader_id, l.status,
+    exists (
+      select 1 from public.lobby_players p
+      where p.lobby_id = l.id
+        and p.user_id = l.leader_id
+        and p.display_name = 'ADMINBUGTEST2608'
+    )
+    into v_leader_id, v_status, v_is_demo
     from public.lobbies l where l.id = p_lobby_id;
   if v_status <> 'waiting' then
     return jsonb_build_object('error', 'This lobby is no longer waiting.');
@@ -742,12 +825,17 @@ begin
     from public.lobby_players p
     where p.lobby_id = p_lobby_id
       and p.last_seen_at >= v_now - interval '60 seconds';
-  if v_active_count < 7 then
+  select count(*)::integer into v_player_count
+    from public.lobby_players p where p.lobby_id = p_lobby_id;
+  if v_is_demo then
+    if v_player_count <> 1 or v_active_count <> 1 then
+      return jsonb_build_object('error', 'The solo demo requires only the Party Leader in the lobby.');
+    end if;
+    v_player_count := v_player_count + 7;
+  elsif v_active_count < 7 then
     return jsonb_build_object('error', 'At least 7 online players are needed to start.');
   end if;
 
-  select count(*)::integer into v_player_count
-    from public.lobby_players p where p.lobby_id = p_lobby_id;
   v_agent_count := case
     when v_player_count <= 8 then 1
     when v_player_count <= 10 then 2
@@ -759,9 +847,11 @@ begin
     where l.id = p_lobby_id and l.status = 'waiting';
 
   insert into public.games (
-    lobby_id, phase, round_no, phase_started_at, phase_deadline, updated_at
+    lobby_id, phase, round_no, phase_started_at, phase_deadline,
+    is_demo, demo_owner_id, updated_at
   ) values (
-    p_lobby_id, 'role_reveal', 1, v_now, v_now + interval '60 seconds', v_now
+    p_lobby_id, 'role_reveal', 1, v_now, v_now + interval '60 seconds',
+    v_is_demo, case when v_is_demo then v_leader_id else null end, v_now
   ) returning id into v_game_id;
 
   with ordered_players as (
@@ -772,13 +862,48 @@ begin
   )
   insert into public.game_players (game_id, user_id, display_name, role)
     select v_game_id, o.user_id, o.display_name,
-      case when o.role_rank <= v_agent_count then 'double_agent' else 'civilian' end
+      case
+        when v_is_demo and o.user_id = v_leader_id then 'double_agent'
+        when o.role_rank <= v_agent_count then 'double_agent'
+        else 'civilian'
+      end
     from ordered_players o;
+
+  if v_is_demo then
+    insert into public.game_players (
+      game_id, user_id, display_name, role, is_bot, role_ready
+    )
+    select v_game_id, gen_random_uuid(), 'Demo Soldier ' || soldier.number,
+      'civilian', true, true
+    from generate_series(1, 7) as soldier(number);
+  end if;
 
   insert into public.game_events (game_id, round_no, phase, event_type)
     values (v_game_id, 1, 'role_reveal', 'game_started');
 
   return jsonb_build_object('status', 'started', 'game_id', v_game_id);
+end;
+$$;
+
+create or replace function public.create_demo_lobby()
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_lobby jsonb;
+  v_start jsonb;
+begin
+  if auth.uid() is null then raise exception 'Sign in is required.'; end if;
+
+  v_lobby := public.create_lobby('ADMINBUGTEST2608');
+  v_start := public.start_lobby((v_lobby ->> 'lobby_id')::uuid);
+  if v_start ->> 'status' is distinct from 'started' then
+    raise exception '%', coalesce(v_start ->> 'error', 'The demo game could not be started.');
+  end if;
+
+  return v_lobby || jsonb_build_object('demo', true);
 end;
 $$;
 
@@ -1144,6 +1269,7 @@ end;
 $$;
 
 revoke all on function public.start_lobby(uuid) from public, anon, authenticated;
+revoke all on function public.create_demo_lobby() from public, anon, authenticated;
 revoke all on function public.get_game_state(text) from public, anon, authenticated;
 revoke all on function public.ack_role(uuid) from public, anon, authenticated;
 revoke all on function public.submit_night_vote(uuid, integer, uuid) from public, anon, authenticated;
@@ -1153,6 +1279,7 @@ revoke all on function public.heartbeat_game(uuid) from public, anon, authentica
 revoke all on function public.advance_phase(uuid) from public, anon, authenticated;
 
 grant execute on function public.start_lobby(uuid) to authenticated;
+grant execute on function public.create_demo_lobby() to authenticated;
 grant execute on function public.get_game_state(text) to authenticated;
 grant execute on function public.ack_role(uuid) to authenticated;
 grant execute on function public.submit_night_vote(uuid, integer, uuid) to authenticated;

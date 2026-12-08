@@ -17,6 +17,7 @@ If the lobby setup has already been run, run only `supabase-game-setup.sql` to i
 
 - Codes are six digits. Code lookups are limited to 10 attempts per anonymous account per minute.
 - A lobby holds at most 15 players and needs at least 7 online players to start.
+- Creating a lobby with the exact display name `ADMINBUGTEST2608` starts a solo demo immediately: the owner is the only human player and is always a Double Agent, with seven Civilian demo soldiers.
 - A player's anonymous session lets them reclaim their seat while the lobby is waiting. Inactive non-leaders are removed after two minutes.
 - If the leader is offline for 60 seconds, leadership moves to the earliest active player; if nobody is active and the leader stays offline for two minutes, the lobby closes. When the leader explicitly leaves, leadership transfers to an active player first, then the earliest remaining player.
 - Starting is an irreversible server-side state change. New joins are rejected; everyone in the lobby at the start is added to the game.
@@ -29,6 +30,7 @@ If the lobby setup has already been run, run only `supabase-game-setup.sql` to i
 - Double Agents choose a living Civilian at night. If no agent votes, the server selects a random living Civilian. Vote ties are resolved by a server-selected random target at night; a day-vote tie gets a runoff restricted to the tied players, and a second tie is resolved randomly.
 - Civilian victory: all Double Agents are eliminated. Double Agent victory: exactly one Civilian and at least one Double Agent remain. Victory is checked after each night kill and vote-out.
 - Day ballots are hidden until the phase ends, then the full tally is shown. Day vote-outs reveal the eliminated player's role; a night victim can see all roles while spectating.
+- In the solo demo, the seven demo soldiers cast server-generated votes during day ballots and never vote for the owner. The human owner is the only night voter; if they do not choose a target, the normal random-victim fallback applies.
 - Server functions own phase deadlines, role assignment, vote counts, tie-breaks, and win checks. Game tables have no direct client access; each player's state is filtered by their role and alive status.
 - Story passages live in `story.js`; if you change a passage's length, update its `character_count` in `game_story_timing` in `supabase-game-setup.sql` and re-run that setup script so the shared deadline still matches the typewriter.
 
